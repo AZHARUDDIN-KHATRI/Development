@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuroCode Auditor | AI + CS Static Code & Complexity Analyzer</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --panel: #111827;
+    --border: #1f2937;
+    --primary: #3b82f6;
+    --accent: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .container { max-width: 1200px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .badge { background: rgba(59, 130, 246, 0.15); color: var(--primary); border: 1px solid rgba(59, 130, 246, 0.3); padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+  .subtitle { color: var(--muted); font-size: 14px; }
+  .grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 20px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .card-title { font-size: 16px; font-weight: 600; color: #e5e7eb; }
+  textarea { width: 100%; height: 340px; background: #070a11; color: #38bdf8; border: 1px solid var(--border); border-radius: 8px; padding: 14px; font-family: 'Consolas', 'Courier New', monospace; font-size: 14px; resize: vertical; outline: none; }
+  textarea:focus { border-color: var(--primary); }
+  .controls { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  button { background: var(--primary); color: white; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; transition: 0.2s; }
+  button:hover { opacity: 0.9; }
+  button.secondary { background: #1f2937; color: #d1d5db; border: 1px solid #374151; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 18px; }
+  .metric-box { background: #070a11; border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .metric-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .metric-value { font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--accent); }
+  .metric-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .progress-wrap { margin-bottom: 18px; }
+  .progress-header { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+  .progress-bar { height: 10px; background: #1f2937; border-radius: 6px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.4s ease, background 0.4s ease; }
+  .insight-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .insight-item { background: #070a11; border-left: 3px solid var(--primary); padding: 10px 12px; border-radius: 6px; font-size: 13px; }
+  .insight-item.warn { border-left-color: var(--warning); }
+  .insight-item.danger { border-left-color: var(--danger); }
+  .insight-item.good { border-left-color: var(--accent); }
+  .ast-tree { background: #070a11; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 12px; color: #a7f3d0; max-height: 150px; overflow-y: auto; margin-top: 12px; white-space: pre-wrap; }
+  footer { margin-top: 24px; text-align: center; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">
+      <div>
+        <h1>NeuroCode Auditor <span class="badge">CS + AI Hybrid Engine v2.0</span></h1>
+        <p class="subtitle">Real-time Lexical Tokenization, Cyclomatic Graph Complexity & Heuristic Bug Risk Predictor</p>
+      </div>
+    </div>
+    <div>
+      <select id="sampleSelect" onchange="loadSample()" style="background:#111827;color:#f3f4f6;border:1px solid #374151;padding:8px 12px;border-radius:8px;font-size:13px;">
+        <option value="nested">Sample 1: O(n²) Matrix Bubble Sort</option>
+        <option value="recursion">Sample 2: Exponential Recursive Fibonacci</option>
+        <option value="optimal">Sample 3: O(n) HashMap Two-Sum</option>
+        <option value="buggy">Sample 4: Risky Infinite Loop & Deep Nesting</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Left Panel: Code Editor & Lexical Parser -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">1. Source Code Input (Python / C++ / JS / Java)</span>
+        <span id="lineCount" style="font-size:12px;color:var(--muted);">0 Lines | 0 Tokens</span>
+      </div>
+      <textarea id="codeInput" spellcheck="false" placeholder="Paste your algorithm code here..."></textarea>
+      <div class="controls">
+        <button onclick="analyzeCode()">Run AI + CS Audit</button>
+        <button class="secondary" onclick="clearCode()">Clear Editor</button>
+      </div>
+      <div style="margin-top:16px;">
+        <div class="metric-label">Lexical Token Stream & Control Flow Graph (CS Engine)</div>
+        <div id="astOutput" class="ast-tree">Waiting for code analysis...</div>
+      </div>
+    </div>
+
+    <!-- Right Panel: AI Audit Dashboard -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">2. AI Heuristic & Complexity Diagnostics</span>
+        <span id="gradeBadge" class="badge">READY</span>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">Estimated Time Complexity</div>
+          <div class="metric-value" id="bigO">O(1)</div>
+          <div class="metric-sub" id="spaceO">Space: O(1) Auxiliary</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Cyclomatic Complexity (M)</div>
+          <div class="metric-value" id="cycloScore">1</div>
+          <div class="metric-sub">Formula: M = Decision Nodes + 1</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Max Loop Nesting Depth</div>
+          <div class="metric-value" id="nestDepth">0</div>
+          <div class="metric-sub">Control Structure Hierarchy</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">AI Code Health Score</div>
+          <div class="metric-value" id="healthScore">100%</div>
+          <div class="metric-sub" id="maintainability">Maintainability Index: High</div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-header">
+          <span>AI Bug & Runtime Failure Probability</span>
+          <span id="bugProbText">0% (Low Risk)</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="bugBar"></div>
+        </div>
+      </div>
+
+      <div class="metric-label" style="margin-bottom:8px;">AI Optimization & Security Recommendations</div>
+      <ul class="insight-list" id="insightsList">
+        <li class="insight-item">Click <b>Run AI + CS Audit</b> to inspect algorithmic bottlenecks, cyclomatic paths, and potential bugs.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>
+    Standalone Single-File CS + AI Project | Zero External Dependencies | Ready for College Submission & Live Demo
+  </footer>
+</div>
+
+<script>
+const samples = {
+  nested: `def bubble_sort(arr):
+    n = len(arr)
+    for i in range(n):
+        swapped = False
+        for j in range(0, n - i - 1):
+            if arr[j] > arr[j + 1]:
+                arr[j], arr[j + 1] = arr[j + 1], arr[j]
+                swapped = True
+        if not swapped:
+            break
+    return arr`,
+
+  recursion: `def fibonacci(n):
+    if n <= 1:
+        return n
+    return fibonacci(n - 1) + fibonacci(n - 2)`,
+
+  optimal: `def two_sum(nums, target):
+    seen = {}
+    for index, value in enumerate(nums):
+        complement = target - value
+        if complement in seen:
+            return [seen[complement], index]
+        seen[value] = index
+    return []`,
+
+  buggy: `def process_matrix(grid):
+    i = 0
+    while True:
+        for row in grid:
+            for col in row:
+                if col == 0:
+                    if i > 10:
+                        if col != -1:
+                            print("Deep nested branch")
+        # Missing break condition risk!`
+};
+
+function loadSample() {
+  const key = document.getElementById("sampleSelect").value;
+  document.getElementById("codeInput").value = samples[key];
+  analyzeCode();
+}
+
+function clearCode() {
+  document.getElementById("codeInput").value = "";
+  document.getElementById("astOutput").innerText = "Editor cleared.";
+}
+
+function analyzeCode() {
+  const code = document.getElementById("codeInput").value;
+  const lines = code.split("\n");
+  const cleanLines = lines.filter(l => l.trim() !== "" && !l.trim().startsWith("#") && !l.trim().startsWith("//"));
+
+  // 1. Lexical Tokenizer (CS Concept)
+  const tokens = code.match(/[a-zA-Z_][a-zA-Z0-9_]*|[0-9]+|[+\-*/=<>!&|]+|[(){}\[\]:;]/g) || [];
+  document.getElementById("lineCount").innerText = `${cleanLines.length} LOC | ${tokens.length} Tokens`;
+
+  // 2. Control Flow & Nesting Depth Analysis
+  let maxDepth = 0;
+  let loopCount = 0;
+  let decisionNodes = 0;
+  let hasInfiniteLoopRisk = false;
+  let usesHashStructure = false;
+  let functionName = null;
+  let recursiveCalls = 0;
+  let astNodes = [];
+
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("//")) return;
+
+    // Detect function definition
+    const fnMatch = trimmed.match(/^(?:def|function|int|void|public\s+\w+)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/);
+    if (fnMatch) {
+      functionName = fnMatch[1];
+      astNodes.push(`[Line ${idx+1}] FunctionDef -> '${functionName}'`);
+    } else if (functionName && trimmed.includes(functionName + "(")) {
+      const occurrences = trimmed.split(functionName + "(").length - 1;
+      recursiveCalls += occurrences;
+      astNodes.push(`[Line ${idx+1}] RecursiveCall -> '${functionName}' (x${occurrences})`);
+    }
+
+    // Indentation / Scope calculation
+    const indent = rawLine.search(/\S/);
+    const approxDepth = Math.floor(indent / 4);
+
+    if (/^(for|while)\b/.test(trimmed)) {
+      loopCount++;
+      decisionNodes++;
+      const currentLoopDepth = approxDepth + 1;
+      if (currentLoopDepth > maxDepth) maxDepth = currentLoopDepth;
+      astNodes.push(`[Line ${idx+1}] LoopNode (Depth ${currentLoopDepth}) -> ${trimmed.slice(0, 35)}`);
+      if (/while\s*(True|1|\(true\)|\(1\))/.test(trimmed) && !code.includes("break")) {
+        hasInfiniteLoopRisk = true;
+      }
+    }
+
+    if (/^(if|elif|else if|case)\b/.test(trimmed) || trimmed.includes("?") && trimmed.includes(":")) {
+      decisionNodes++;
+      astNodes.push(`[Line ${idx+1}] BranchNode -> ${trimmed.slice(0, 35)}`);
+    }
+
+    if (trimmed.includes("{}") || trimmed.includes("dict(") || trimmed.includes("set(") || trimmed.includes("HashMap") || trimmed.includes("Map(")) {
+      usesHashStructure = true;
+    }
+  });
+
+  // Cyclomatic Complexity M = E - N + 2P = Decision Nodes + 1
+  const cyclomatic = decisionNodes + 1;
+
+  // Big-O Time & Space Estimation Engine
+  let bigO = "O(1)";
+  let spaceO = "O(1) Auxiliary";
+
+  if (recursiveCalls >= 2) {
+    bigO = "O(2ⁿ)";
+    spaceO = "O(n) Call Stack";
+  } else if (recursiveCalls === 1) {
+    bigO = loopCount > 0 ? "O(n log n)" : "O(n)";
+    spaceO = "O(n) Call Stack";
+  } else if (maxDepth >= 3) {
+    bigO = `O(n^${maxDepth})`;
+  } else if (maxDepth === 2) {
+    bigO = "O(n²)";
+  } else if (maxDepth === 1 || loopCount >= 1) {
+    bigO = "O(n)";
+  }
+
+  if (usesHashStructure) {
+    spaceO = "O(n) Hash Table";
+  }
+
+  // AI Heuristic Bug Probability Scoring
+  let bugRisk = 8;
+  bugRisk += (cyclomatic - 1) * 7;
+  bugRisk += maxDepth * 10;
+  if (hasInfiniteLoopRisk) bugRisk += 42;
+  if (recursiveCalls >= 2 && !code.includes("memo") && !code.includes("cache")) bugRisk += 25;
+  if (cleanLines.length > 40) bugRisk += 10;
+  bugRisk = Math.min(98, Math.max(4, bugRisk));
+
+  const healthScore = Math.max(5, 100 - Math.round(bugRisk * 0.85));
+
+  // Update DOM Metrics
+  document.getElementById("bigO").innerText = bigO;
+  document.getElementById("spaceO").innerText = `Space: ${spaceO}`;
+  document.getElementById("cycloScore").innerText = cyclomatic;
+  document.getElementById("nestDepth").innerText = maxDepth;
+  document.getElementById("healthScore").innerText = `${healthScore}%`;
+
+  const maintLabel = cyclomatic <= 4 ? "High (Clean)" : cyclomatic <= 8 ? "Moderate" : "Low (Complex)";
+  document.getElementById("maintainability").innerText = `Maintainability: ${maintLabel}`;
+
+  // Progress Bar & Risk Status
+  const bugBar = document.getElementById("bugBar");
+  bugBar.style.width = `${bugRisk}%`;
+  let riskLabel = "Low Risk";
+  let barColor = "var(--accent)";
+  if (bugRisk > 65) {
+    riskLabel = "Critical Risk";
+    barColor = "var(--danger)";
+  } else if (bugRisk > 35) {
+    riskLabel = "Moderate Risk";
+    barColor = "var(--warning)";
+  }
+  bugBar.style.background = barColor;
+  document.getElementById("bugProbText").innerText = `${bugRisk}% (${riskLabel})`;
+  document.getElementById("gradeBadge").innerText = healthScore >= 80 ? "GRADE A" : healthScore >= 55 ? "GRADE B" : "NEEDS REFACTOR";
+
+  // AST Output
+  document.getElementById("astOutput").innerText = astNodes.length > 0
+    ? astNodes.join("\n")
+    : "Linear sequential execution block (No branches or loops detected).";
+
+  // AI Recommendations
+  const insights = [];
+  if (hasInfiniteLoopRisk) {
+    insights.push({ type: "danger", text: "CRITICAL BUG DETECTED: Unbounded 'while True' loop without an explicit 'break' or 'return' exit path." });
+  }
+  if (recursiveCalls >= 2) {
+    insights.push({ type: "warn", text: "EXPONENTIAL BOTTLENECK: Overlapping recursive subproblems detected. Apply Dynamic Programming (Memoization) to reduce O(2ⁿ) to O(n)." });
+  }
+  if (maxDepth >= 2) {
+    insights.push({ type: "warn", text: `NESTED LOOP ALERT: Depth ${maxDepth} loop increases latency quadratically. Consider using a Hash Map / Set for O(1) lookups.` });
+  }
+  if (cyclomatic > 6) {
+    insights.push({ type: "warn", text: `HIGH CYCLOMATIC COMPLEXITY (${cyclomatic}): Break function into smaller modular helper routines to reduce testing paths.` });
+  }
+  if (insights.length === 0) {
+    insights.push({ type: "good", text: "OPTIMAL ARCHITECTURE: Low cyclomatic branching and efficient asymptotic time complexity detected." });
+  }
+
+  const listEl = document.getElementById("insightsList");
+  listEl.innerHTML = insights.map(i => `<li class="insight-item ${i.type}">${i.text}</li>`).join("");
+}
+
+window.onload = loadSample;
+</script>
+</body>
+</html>
